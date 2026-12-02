@@ -7,6 +7,7 @@ const state = {
   pending: new Set(),
   deadline: 0,
   phase: 'idle',
+  levelComplete: false,
   expected: [],
   actual: [],
   answer: 0,
@@ -20,7 +21,7 @@ function cancelPending() {
 
 function later(callback, delay) {
   const id = setTimeout(() => {
-    state.pending.delete(id);
+    if (!state.pending.delete(id)) return;
     if (isPlaying()) callback();
   }, delay);
   state.pending.add(id);
@@ -29,14 +30,15 @@ function later(callback, delay) {
 function stopTimers() {
   clearInterval(state.timer);
   state.timer = null;
-  // TODO: скасуй заплановані сигнали.
+  cancelPending();
 }
 
 function isPlaying() {
   if (state.status !== 'playing') return false;
   if (performance.now() >= state.deadline) {
-    $('clock').textContent = '0'; // TODO: завершуй гру.
-    return true;
+    $('clock').textContent = '0';
+    finish('lost');
+    return false;
   }
   return true;
 }
@@ -46,6 +48,9 @@ function finish(status) {
   state.status = status;
   stopTimers();
   state.phase = 'idle';
+  state.levelComplete = false;
+  $('reaction').classList.remove('active');
+  $('reaction').textContent = 'ЧЕКАЙ';
   $('status').textContent = status === 'won' ? 'ACCESS GRANTED' : 'GAME OVER';
   if (performance.now() >= state.deadline) $('clock').textContent = '0';
   render();
@@ -53,9 +58,9 @@ function finish(status) {
 
 function render() {
   const playing = state.status === 'playing';
-  $('start').disabled = false;
+  $('start').disabled = playing;
   $('duration').disabled = playing;
-  $('next').disabled = !playing;
+  $('next').disabled = !playing || !state.levelComplete;
   $('memory').hidden = !playing || state.level !== 1;
   $('logic').hidden = !playing || state.level !== 2;
   $('reaction-panel').hidden = !playing || state.level !== 3;
@@ -69,16 +74,18 @@ function tick() {
 
 function reset() {
   stopTimers();
-  Object.assign(state, { status: 'idle', level: 1, mistakes: 0, phase: 'idle', expected: [], actual: [] });
+  Object.assign(state, { status: 'idle', level: 1, mistakes: 0, phase: 'idle', levelComplete: false, expected: [], actual: [] });
   $('clock').textContent = $('duration').value;
   $('status').textContent = 'Очікування';
+  $('reaction').classList.remove('active');
+  $('reaction').textContent = 'ЧЕКАЙ';
   $('reaction-result').textContent = '';
   render();
 }
 
 function start() {
-  // TODO: не допускай повторного запуску.
-  if (state.status !== 'playing') reset();
+  if (state.status === 'playing') return;
+  reset();
   state.status = 'playing';
   state.deadline = performance.now() + Number($('duration').value) * 1000;
   state.timer = setInterval(tick, 100);
@@ -87,7 +94,8 @@ function start() {
 }
 
 function advance() {
-  if (!isPlaying()) return;
+  if (!isPlaying() || !state.levelComplete) return;
+  state.levelComplete = false;
   cancelPending();
   if (state.level === 3) {
     finish('won');
@@ -95,6 +103,12 @@ function advance() {
   }
   state.level += 1;
   enterLevel();
+}
+
+function completeLevel(level, phase) {
+  if (!isPlaying() || state.level !== level || state.phase !== phase) return;
+  state.levelComplete = true;
+  advance();
 }
 
 function mistake() {
@@ -110,6 +124,7 @@ function mistake() {
 
 function enterLevel() {
   cancelPending();
+  state.levelComplete = false;
   render();
   if (state.level === 1) startMemory();
   if (state.level === 2) startLogic();

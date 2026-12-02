@@ -14,7 +14,7 @@ function startLogic() {
     button.textContent = value;
     button.addEventListener('click', () => {
       if (!isPlaying() || state.level !== 2) return;
-      if (value === state.answer) advance();
+      if (value === state.answer) completeLevel(2, 'logic');
       else mistake();
     });
     return button;

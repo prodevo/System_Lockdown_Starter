@@ -3,6 +3,7 @@ function startReaction() {
   $('reaction').textContent = 'ЧЕКАЙ';
   $('reaction').classList.remove('active');
   later(() => {
+    if (state.level !== 3 || state.phase !== 'waiting') return;
     state.phase = 'active';
     state.signalTime = performance.now();
     $('reaction').textContent = 'НАТИСКАЙ';
