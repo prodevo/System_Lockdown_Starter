@@ -1,5 +1,5 @@
 function checkSequence(expected, actual) {
-  if (expected.length !== actual.length) {
+  if (expected.length === 0 || expected.length !== actual.length) {
     return false;
   }
 
